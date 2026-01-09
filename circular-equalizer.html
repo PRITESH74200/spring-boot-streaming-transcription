@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Circular Audio Equalizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 30px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 28px;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .canvas-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e9ecef 100%);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: inset 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        canvas {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1));
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-start:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-start:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-stop {
+            background: #ff6b6b;
+            color: white;
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 107, 107, 0.4);
+        }
+
+        .btn-stop:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .status {
+            text-align: center;
+            padding: 15px;
+            border-radius: 15px;
+            font-size: 13px;
+            font-weight: 500;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f0f0f0;
+            color: #555;
+            transition: all 0.3s ease;
+        }
+
+        .status.active {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .info-item {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .info-label {
+            font-size: 12px;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 25px;
+                border-radius: 20px;
+            }
+
+            .header h1 {
+                font-size: 22px;
+            }
+
+            .controls {
+                gap: 10px;
+            }
+
+            button {
+                padding: 10px 18px;
+                font-size: 13px;
+            }
+
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎵 Circular Equalizer</h1>
+            <p>Real-time audio frequency visualizer</p>
+        </div>
+
+        <div class="canvas-wrapper">
+            <canvas id="equalizer-canvas" width="400" height="400"></canvas>
+        </div>
+
+        <div class="controls">
+            <button class="btn-start" id="start-btn">Start Microphone</button>
+            <button class="btn-stop" id="stop-btn" disabled>Stop Microphone</button>
+        </div>
+
+        <div class="status" id="status">
+            Click "Start Microphone" to begin
+        </div>
+
+        <div class="status" id="transcript" style="margin-top:12px; min-height:40px;">
+            Transcription will appear here
+        </div>
+
+        <div class="info-grid">
+            <div class="info-item">
+                <div class="info-label">Volume</div>
+                <div class="info-value" id="volume">0 dB</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">Frequency</div>
+                <div class="info-value" id="frequency">0 Hz</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Audio Context and Nodes ---
+        let audioContext;
+        let analyser;
+        let microphone;
+        let mediaStream;
+        let mediaRecorder;
+        let audioWorkletNode;
+        let processorNode;
+
+        // Canvas and Drawing
+        const canvas = document.getElementById('equalizer-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI Elements
+        const startBtn = document.getElementById('start-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const statusEl = document.getElementById('status');
+        const transcriptEl = document.getElementById('transcript');
+        const volumeEl = document.getElementById('volume');
+        const frequencyEl = document.getElementById('frequency');
+
+        // WebSocket
+        let ws = null;
+        const WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.hostname + ':8080/ws/transcribe';
+
+        // Configuration
+        const config = {
+            bands: 12,
+            radius: 150,
+            centerRadius: 80,
+            smoothing: 0.85,
+            minBar: 5,
+            maxBar: 100,
+            pcm16SampleRate: 16000,
+            pcm16BufferSize: 4096
+        };
+
+        // Visualizer state
+        let frequencyData = new Uint8Array(128);
+        let smoothedData = new Float32Array(config.bands);
+        let animationId = null;
+        let isRunning = false;
+
+        // Initialize smoothed data
+        for (let i = 0; i < config.bands; i++) smoothedData[i] = 0;
+
+        function initAudioContext() {
+            if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            return audioContext;
+        }
+
+        // --- WebSocket helpers ---
+        function connectWebSocket(sessionId) {
+            if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+
+            ws = new WebSocket(WS_URL);
+            ws.binaryType = 'arraybuffer';
+
+            ws.onopen = () => {
+                console.log('WebSocket opened to', WS_URL);
+                statusEl.textContent = 'WebSocket connected';
+                statusEl.classList.add('active');
+                try { ws.send(JSON.stringify({ type: 'init', sessionId })); } catch (e) { }
+            };
+
+            ws.onmessage = (evt) => {
+                try {
+                    const msg = JSON.parse(evt.data);
+                    // Only render live transcript messages
+                    if (msg && msg.type === 'transcript' && typeof msg.text === 'string') {
+                        // Append progressively
+                        if (transcriptEl.textContent && transcriptEl.textContent.trim().length > 0) {
+                            transcriptEl.textContent += "\n" + msg.text;
+                        } else {
+                            transcriptEl.textContent = msg.text;
+                        }
+                    } else if (msg && msg.type === 'error') {
+                        transcriptEl.textContent = 'Error: ' + (msg.message || 'Unknown');
+                        transcriptEl.classList.add('error');
+                    } // else ignore non-transcript messages (e.g., connected/pong)
+                } catch (e) {
+                    // Ignore non-JSON or unexpected payloads silently to avoid overwriting transcript
+                }
+            };
+
+            ws.onclose = () => {
+                console.log('WebSocket closed');
+                statusEl.textContent = 'WebSocket disconnected';
+                statusEl.classList.remove('active');
+            };
+
+            ws.onerror = (err) => {
+                console.error('WebSocket error', err);
+                statusEl.textContent = 'WebSocket error';
+                statusEl.classList.add('error');
+            };
+        }
+
+        function closeWebSocket() {
+            if (ws) {
+                try { ws.close(); } catch (e) { }
+                ws = null;
+            }
+        }
+
+        // --- PCM16 Audio Processing ---
+        function floatTo16BitPCM(float32Array) {
+            const buffer = new ArrayBuffer(float32Array.length * 2);
+            const view = new DataView(buffer);
+            let offset = 0;
+            for (let i = 0; i < float32Array.length; i++, offset += 2) {
+                let s = Math.max(-1, Math.min(1, float32Array[i]));
+                view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+            return buffer;
+        }
+
+        function downsampleBuffer(buffer, inputSampleRate, outputSampleRate) {
+            if (inputSampleRate === outputSampleRate) return buffer;
+            const sampleRateRatio = inputSampleRate / outputSampleRate;
+            const newLength = Math.round(buffer.length / sampleRateRatio);
+            const result = new Float32Array(newLength);
+            let offsetResult = 0;
+            let offsetBuffer = 0;
+            while (offsetResult < result.length) {
+                const nextOffsetBuffer = Math.round((offsetResult + 1) * sampleRateRatio);
+                let accum = 0, count = 0;
+                for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
+                    accum += buffer[i];
+                    count++;
+                }
+                result[offsetResult] = accum / count;
+                offsetResult++;
+                offsetBuffer = nextOffsetBuffer;
+            }
+            return result;
+        }
+
+        async function startPCM16Streaming() {
+            if (!mediaStream || !audioContext) return;
+
+            try {
+                // Create ScriptProcessorNode for audio processing
+                const bufferSize = config.pcm16BufferSize;
+                processorNode = audioContext.createScriptProcessor(bufferSize, 1, 1);
+                
+                const source = audioContext.createMediaStreamSource(mediaStream);
+                source.connect(processorNode);
+                processorNode.connect(audioContext.destination);
+
+                processorNode.onaudioprocess = (e) => {
+                    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+                    const inputData = e.inputBuffer.getChannelData(0);
+                    const inputSampleRate = audioContext.sampleRate;
+                    const targetSampleRate = config.pcm16SampleRate;
+
+                    // Downsample to target rate (16kHz for Gemini)
+                    const downsampled = downsampleBuffer(
+                        inputData,
+                        inputSampleRate,
+                        targetSampleRate
+                    );
+
+                    // Convert to PCM16
+                    const pcm16 = floatTo16BitPCM(downsampled);
+
+                    // Send to backend
+                    try {
+                        ws.send(pcm16);
+                    } catch (err) {
+                        console.error('Failed to send PCM16 chunk', err);
+                    }
+                };
+
+                console.log('PCM16 streaming started at', config.pcm16SampleRate, 'Hz');
+            } catch (error) {
+                console.error('Failed to start PCM16 streaming', error);
+                statusEl.textContent = 'Failed to start PCM16 streaming';
+                statusEl.classList.add('error');
+            }
+        }
+
+        function stopPCM16Streaming() {
+            if (processorNode) {
+                try {
+                    processorNode.disconnect();
+                    processorNode.onaudioprocess = null;
+                } catch (e) { }
+                processorNode = null;
+            }
+        }
+
+        // --- Start / Stop microphone and streaming ---
+        async function startMicrophone() {
+            try {
+                startBtn.disabled = true;
+                statusEl.textContent = 'Requesting microphone access...';
+                statusEl.classList.remove('active', 'error');
+
+                initAudioContext();
+                mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+                microphone = audioContext.createMediaStreamSource(mediaStream);
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                analyser.smoothingTimeConstant = 0.85;
+                microphone.connect(analyser);
+
+                // Start visualization
+                isRunning = true; animate();
+
+                // Connect websocket and start PCM16 streaming
+                connectWebSocket(); startPCM16Streaming();
+
+                statusEl.textContent = '🎤 Microphone active - streaming PCM16 audio';
+                statusEl.classList.add('active');
+                stopBtn.disabled = false;
+            } catch (error) {
+                console.error('Microphone error:', error);
+                statusEl.textContent = '❌ Microphone access denied or not available';
+                statusEl.classList.add('error');
+                startBtn.disabled = false;
+            }
+        }
+
+        function stopMicrophone() {
+            if (mediaStream) mediaStream.getTracks().forEach(track => track.stop());
+            stopPCM16Streaming(); closeWebSocket();
+            if (animationId) cancelAnimationFrame(animationId); isRunning = false;
+            stopBtn.disabled = true; startBtn.disabled = false;
+            statusEl.textContent = 'Microphone stopped'; statusEl.classList.remove('active', 'error'); transcriptEl.textContent = 'Transcription will appear here';
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // --- Frequency analysis / visualizer ---
+        function updateFrequencyData() {
+            if (!analyser) return;
+            const freqBinCount = analyser.frequencyBinCount;
+            if (frequencyData.length !== freqBinCount) frequencyData = new Uint8Array(freqBinCount);
+            analyser.getByteFrequencyData(frequencyData);
+            const bandWidth = frequencyData.length / config.bands;
+            for (let i = 0; i < config.bands; i++) {
+                const start = Math.floor(i * bandWidth); const end = Math.floor((i + 1) * bandWidth);
+                let sum = 0; for (let j = start; j < end; j++) sum += frequencyData[j];
+                const average = sum / Math.max(1, (end - start)); const normalized = (average / 255) * 100;
+                smoothedData[i] = smoothedData[i] * config.smoothing + normalized * (1 - config.smoothing);
+            }
+        }
+
+        function calculateMetrics() {
+            if (!frequencyData || frequencyData.length === 0) return;
+            let sum = 0; for (let i = 0; i < frequencyData.length; i++) { const n = frequencyData[i] / 255; sum += n * n; }
+            const rms = Math.sqrt(sum / frequencyData.length);
+            const volumeDb = Math.round(20 * Math.log10(rms) * 100) / 100 || -Infinity;
+            let maxValue = 0; let maxIndex = 0; for (let i = 0; i < frequencyData.length; i++) if (frequencyData[i] > maxValue) { maxValue = frequencyData[i]; maxIndex = i; }
+            const nyquist = audioContext.sampleRate / 2; const frequency = Math.round((maxIndex / frequencyData.length) * nyquist);
+            volumeEl.textContent = volumeDb === -Infinity ? '-∞ dB' : `${volumeDb} dB`; frequencyEl.textContent = `${frequency} Hz`;
+        }
+
+        function drawEqualizer() {
+            const centerX = canvas.width / 2; const centerY = canvas.height / 2;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = 'rgba(102, 126, 234, 0.05)'; ctx.beginPath(); ctx.arc(centerX, centerY, config.radius + 20, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(102, 126, 234, 0.15)'; ctx.beginPath(); ctx.arc(centerX, centerY, config.centerRadius, 0, Math.PI * 2); ctx.fill();
+            for (let i = 0; i < config.bands; i++) {
+                const angle = (Math.PI * 2 / config.bands) * i - Math.PI / 2; const barHeight = Math.max(config.minBar, (smoothedData[i] / 100) * config.maxBar);
+                const x1 = centerX + Math.cos(angle) * config.centerRadius; const y1 = centerY + Math.sin(angle) * config.centerRadius;
+                const x2 = centerX + Math.cos(angle) * (config.centerRadius + barHeight); const y2 = centerY + Math.sin(angle) * (config.centerRadius + barHeight);
+                const gradient = ctx.createLinearGradient(x1, y1, x2, y2); const hue = (i / config.bands) * 360; gradient.addColorStop(0, `hsl(${hue}, 100%, 60%)`); gradient.addColorStop(1, `hsl(${hue}, 100%, 50%)`);
+                ctx.strokeStyle = gradient; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            }
+            ctx.fillStyle = '#667eea'; ctx.beginPath(); ctx.arc(centerX, centerY, 8, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(102, 126, 234, 0.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(centerX, centerY, config.radius, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        function animate() { updateFrequencyData(); calculateMetrics(); drawEqualizer(); if (isRunning) animationId = requestAnimationFrame(animate); }
+
+        // Event listeners
+        startBtn.addEventListener('click', startMicrophone);
+        stopBtn.addEventListener('click', stopMicrophone);
+
+        window.addEventListener('beforeunload', () => { if (isRunning) stopMicrophone(); });
+
+        console.log('🎵 Circular Equalizer loaded. Click "Start Microphone" to begin.');
+    </script>
+</body>
+</html>
